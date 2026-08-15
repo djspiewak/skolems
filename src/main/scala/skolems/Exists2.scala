@@ -16,10 +16,9 @@
 
 package skolems
 
-trait Exists2[+F[_,_]] {
-  type A
-  type A2
-  val value: F[A,A2]
+trait Exists2[+F[_[_, _]]] extends Serializable {
+  type P[_, _]
+  val value: F[P]
 }
 
 object Exists2 {
@@ -29,19 +28,18 @@ object Exists2 {
    * This is mostly useful for explicitly assisting the compiler in sorting all
    * of this out.
    */
-  def apply[F[_,_]]: PartiallyApplied[F] =
+  def apply[F[_[_, _]]]: PartiallyApplied[F] =
     new PartiallyApplied[F]
 
-  final class PartiallyApplied[F[_,_]] {
-    def apply[A0,A20](fa: F[A0,A20]): Exists2[F] =
+  final class PartiallyApplied[F[_[_, _]]] {
+    def apply[P0[_, _]](fp: F[P0]): Exists2[F] =
       new Exists2[F] {
-        type A = A0
-        type A2 = A20
-        val value = fa
+        type P[A, B] = P0[A, B]
+        val value = fp
       }
   }
 
-  def unapply[F[_,_]](ef: Exists2[F]): Some[F[A,A2] forSome { type A; type A2 }] =
+  def unapply[F[_[_, _]]](ef: Exists2[F]): Some[F[P] forSome { type P[_, _] }] =
     Some(ef.value)
 
   /**
@@ -50,24 +48,26 @@ object Exists2 {
    * things through implicit search when relevant; don't be afraid to
    * call this function explicitly.
    */
-  implicit def apply[F[_,_], A, A2](implicit fa: F[A,A2]): Exists2[F] =
-    apply[F](fa)
+  implicit def apply[F[_[_, _]], P0[_, _]](implicit fp: F[P0]): Exists2[F] =
+    apply[F](fp)
 
   // non-implicit parameter version designed to provide nicer syntax
-  implicit def coerce[F[_,_], A, A2](F: F[A,A2]): Exists2[F] = apply(F)
+  implicit def coerce[F[_[_, _]], P0[_, _]](fp: F[P0]): Exists2[F] = apply(fp)
 
-  def raise[F[_,_], B](f: Exists2[λ[(α,α2) => F[α,α2] => B]]): ∀∀[F] => B =
-    af => f.value(af[f.A,f.A2])
+  def raise[F[_[_, _]], B](f: Exists2[λ[P[_, _] => F[P] => B]]): ∀∀[F] => B =
+    af => f.value(af[f.P])
 
   // This cast is required because Scala's type inference will not allow
   // the parameter from the ∀ invocation (which is unreferenceable) to
   // flow "outward" and form the constrained input type of the function.
   // So because we don't have non-local inference in Scala, we need to
-  // play tricks with erasure and cast from F[Any].
-  def lower[F[_,_], B](f: ∀∀[F] => B): Exists2[λ[(α,α2) => F[α,α2] => B]] =
-    Exists2[λ[(α,α2) => F[α,α2] => B]]((fa: F[Any,Any]) => f(∀∀[F](fa.asInstanceOf)))
+  // play tricks with erasure and cast from F[Any2].
+  private type Any2[A, B] = Any
 
-  def lowerE[F[_,_], B](f: ∀∀[F] => B): (F[A,A2] => B) forSome { type A; type A2 } =
+  def lower[F[_[_, _]], B](f: ∀∀[F] => B): Exists2[λ[P[_, _] => F[P] => B]] =
+    Exists2[λ[P[_, _] => F[P] => B]]((fp: F[Any2]) => f(∀∀[F](fp.asInstanceOf)))
+
+  def lowerE[F[_[_, _]], B](f: ∀∀[F] => B): (F[P] => B) forSome { type P[_, _] } =
     lower[F, B](f).value
 
   /**

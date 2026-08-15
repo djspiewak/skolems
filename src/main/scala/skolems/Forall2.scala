@@ -19,54 +19,42 @@ package skolems
 import scala.annotation.unchecked.uncheckedVariance
 
 private[skolems] sealed trait Parent2 {
-  private[skolems] type Apply[A,B]
+  private[skolems] type Apply[_[_, _]]
 }
 
-trait Forall2[+F[_,_]] extends Parent2 { outer =>
-  private[skolems] type Apply[A,B] = F[A,B] @uncheckedVariance
-  def apply[A,B]: F[A,B]
+trait Forall2[+F[_[_, _]]] extends Parent2 { outer =>
+  private[skolems] type Apply[P[_, _]] = F[P] @uncheckedVariance
+  def apply[P[_, _]]: F[P]
 }
 
 object Forall2 {
   // cannot be referenced outside of Forall2
-  private[Forall2] type τ
-  private[Forall2] type τ2
+  private[Forall2] type τ[_, _]
 
-  /**
-   * This function is intended to be invoked explicitly, the implicit
-   * modifiers are simply because the compiler can infer this in many
-   * cases. For example:
-   *
-   * implicit def eitherMonad[A]: Monad[Either[A, ?]] = ???
-   *
-   * implicitly[∀[α => Monad[Either[α, ?]]]]
-   *
-   * The above will work.
-   */
-  def apply[F[_,_]](ft: F[τ,τ2]): Forall2[F] =
+  def apply[F[_[_, _]]](ft: F[τ]): Forall2[F] =
     new Forall2[F] {
-      def apply[A,B] = ft.asInstanceOf[F[A,B]]
+      def apply[P[_, _]]: F[P] = ft.asInstanceOf[F[P]]
     }
 
   /**
    * This is the implicit version of apply, but restructured and encoded
    * such that the F is unconstrained in in arity or fixity.
    */
-  implicit def materialize[T <: Parent2](implicit ft: T#Apply[τ,τ2]): T =
+  implicit def materialize[T <: Parent2](implicit ft: T#Apply[τ]): T =
     apply(ft).asInstanceOf[T]
 
-  def raise[F[_,_], B](f: Forall2[λ[(α,α2) => F[α,α2] => B]]): ∃∃[F] => B =
-    ef => f[ef.A,ef.A2](ef.value)
+  def raise[F[_[_, _]], B](f: Forall2[λ[P[_, _] => F[P] => B]]): ∃∃[F] => B =
+    ef => f[ef.P](ef.value)
 
-  def lower[F[_,_], B](f: ∃∃[F] => B): Forall2[λ[(α,α2) => F[α,α2] => B]] =
-    Forall2[λ[(α,α2) => F[α,α2] => B]](fa => f(∃∃[F](fa)))
+  def lower[F[_[_, _]], B](f: ∃∃[F] => B): Forall2[λ[P[_, _] => F[P] => B]] =
+    Forall2[λ[P[_, _] => F[P] => B]](fp => f(∃∃[F](fp)))
 
-  def lowerA[F[_,_], B, C]: PartiallyAppliedLowerA[F, B, C] =
-    new PartiallyAppliedLowerA[F, B, C]
+  def lowerA[F[_[_, _]], B]: PartiallyAppliedLowerA[F, B] =
+    new PartiallyAppliedLowerA[F, B]
 
-  final class PartiallyAppliedLowerA[F[_,_], B, C] {
-    def apply[A,A2](f: ∃∃[F] => B): F[A,A2] => B =
-      lower[F, B](f)[A,A2]
+  final class PartiallyAppliedLowerA[F[_[_, _]], B] {
+    def apply[P[_, _]](f: ∃∃[F] => B): F[P] => B =
+      lower[F, B](f)[P]
   }
 
   /**

@@ -16,20 +16,21 @@
 
 import skolems.∀∀
 
-class Forall2Tes {
+object Forall2Tes {
   trait Profunctor[=>:[_, _]] {
     def dimap[S,T,A,B](sa: S => A, bt: B => T): A =>: B => S =>: T
   }
 
-  type Optics[P[_, _],S,T,A,B] = P[A,B] => P[S,T]
-  type S = Int
-  type T = Int
-  type A = Int
-  type B = Int
-  type Iso1[P[_,_]] = Profunctor[P] => Optics[P,S,T,A,B]
-  type Iso2[P[_,_]] = ∀∀[Iso1]
+  type Optic[P[_, _],S,T,A,B] = P[A,B] => P[S,T]
+  type Iso[S,T,A,B] = ∀∀[λ[P[_,_] => Profunctor[P] => Optic[P,S,T,A,B]]]
 
-  //type Iso3[S,T,A,B] = ∀∀[λ[P => Profunctor[P] => Optics[P,S,T,A,B]]]
+  def iso[S,T,A,B](sa: S => A, bt: B => T): Iso[S,T,A,B] =
+    ∀∀[λ[P[_,_] => Profunctor[P] => Optic[P,S,T,A,B]]](P => pab => P.dimap(sa, bt)(pab))
+
+  implicit val functionProfunctor: Profunctor[Function1] =
+    new Profunctor[Function1] {
+      def dimap[S,T,A,B](sa: S => A, bt: B => T): (A => B) => S => T =
+        pab => sa.andThen(pab).andThen(bt)
+    }
+
 }
-
-
