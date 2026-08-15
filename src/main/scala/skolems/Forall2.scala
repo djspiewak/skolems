@@ -36,10 +36,6 @@ object Forall2 {
       def apply[P[_, _]]: F[P] = ft.asInstanceOf[F[P]]
     }
 
-  /**
-   * This is the implicit version of apply, but restructured and encoded
-   * such that the F is unconstrained in in arity or fixity.
-   */
   implicit def materialize[T <: Parent2](implicit ft: T#Apply[τ]): T =
     apply(ft).asInstanceOf[T]
 
@@ -56,14 +52,4 @@ object Forall2 {
     def apply[P[_, _]](f: ∃∃[F] => B): F[P] => B =
       lower[F, B](f)[P]
   }
-
-  /**
-   * Utilities to implicitly materialize let-bound polymorphic contexts.
-   */
-  /*object Implicits {
-    implicit def materializeUnification[P <: Parent2, A, E](
-        implicit P: P,
-        ev: P#Apply[E] <:< A): A =
-      ev(P.asInstanceOf[Forall2[P.Apply]][E])
-  }*/
 }
