@@ -16,7 +16,7 @@
 
 import skolems.∀∀
 
-object Forall2Tes {
+object Forall2Test {
   trait Profunctor[=>:[_, _]] {
     def dimap[S,T,A,B](sa: S => A, bt: B => T): A =>: B => S =>: T
   }
